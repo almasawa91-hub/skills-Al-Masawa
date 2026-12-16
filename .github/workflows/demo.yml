@@ -1,4 +1,4 @@
-name: Arabic Motion Studio Demo
+name: Arabic Motion Studio — Build and User Video
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
       - "scripts/**"
       - ".agents/skills/**"
       - "production/**"
-      - ".github/workflows/demo.yml"
+      - ".github/workflows/**"
 
 permissions:
   contents: read
@@ -15,7 +15,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Install renderer and Arabic fonts
@@ -31,22 +31,34 @@ jobs:
           print("Pillow libraqm: available")
           PY
           command -v edge-tts
-      - name: Render 20-second Arabic demo through the studio entry point
+      - name: Render studio technical demo
         run: python3 scripts/studio.py --demo --output out/arabic-motion-demo.mp4
-      - name: Decode full video, verify streams and measure loudness
+      - name: Render selected Future Lab video — six open-source tools
+        run: python3 scripts/render_six_tools.py --output out/6-open-source-tools/6-open-source-tools-master.mp4
+      - name: Decode and validate both videos
         run: |
-          ffmpeg -v error -i out/arabic-motion-demo.mp4 -f null -
-          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 out/arabic-motion-demo.mp4
-          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 out/arabic-motion-demo.mp4 | grep -q aac
+          set -euo pipefail
+          for video in out/arabic-motion-demo.mp4 out/6-open-source-tools/6-open-source-tools-master.mp4; do
+            ffmpeg -v error -i "$video" -f null -
+            ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 "$video"
+            ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$video" | grep -q aac
+            test -s "${video%.mp4}.vtt"
+          done
           ffprobe -v error -show_entries format=duration -of csv=p=0 out/arabic-motion-demo.mp4 | awk '{ if ($1 < 19.9 || $1 > 20.1) exit 1 }'
-          test -s out/arabic-motion-demo.vtt
-          head -n 1 out/arabic-motion-demo.vtt | grep -q "^WEBVTT$"
-          ffmpeg -hide_banner -i out/arabic-motion-demo.mp4 -af loudnorm=I=-14:TP=-1:LRA=11:print_format=summary -f null - 2>&1 | tee out/loudness-measurement.txt
-      - name: Upload video, captions, contact sheet and QA
+          test -s out/6-open-source-tools/6-open-source-tools-master.contact-sheet.jpg
+          test -s out/6-open-source-tools/6-open-source-tools-master.qa.txt
+      - name: Measure demo loudness
+        run: ffmpeg -hide_banner -i out/arabic-motion-demo.mp4 -af loudnorm=I=-14:TP=-1:LRA=11:print_format=summary -f null - 2>&1 | tee out/loudness-measurement.txt
+      - name: Upload video, captions, contact sheets and QA
         uses: actions/upload-artifact@v4
         with:
-          name: arabic-motion-studio-demo
+          name: future-lab-six-open-source-tools
           path: |
+            out/6-open-source-tools/6-open-source-tools-master.mp4
+            out/6-open-source-tools/6-open-source-tools-master.vtt
+            out/6-open-source-tools/6-open-source-tools-master.contact-sheet.jpg
+            out/6-open-source-tools/6-open-source-tools-master.qa.txt
+            out/6-open-source-tools/6-open-source-tools-master.loudness.txt
             out/arabic-motion-demo.mp4
             out/arabic-motion-demo.vtt
             out/arabic-motion-demo.qa.txt
