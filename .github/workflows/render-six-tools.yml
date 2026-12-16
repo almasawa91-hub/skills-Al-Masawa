@@ -1,0 +1,53 @@
+name: Render — 6 Open Source Tools
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/render_six_tools.py"
+      - "production/projects/6-open-source-tools/**"
+      - ".github/workflows/render-six-tools.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install rendering tools and Arabic fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg python3-pil fonts-noto-core fonts-dejavu-core espeak-ng python3-pip
+          python3 -m pip install --break-system-packages edge-tts
+      - name: Verify Arabic shaping
+        run: |
+          python3 - <<'PY'
+          from PIL import features
+          assert features.check("raqm"), "Pillow libraqm required"
+          print("Pillow libraqm: available")
+          PY
+      - name: Render Arabic vertical video
+        run: python3 scripts/render_six_tools.py --output out/6-open-source-tools/6-open-source-tools-master.mp4
+      - name: Validate streams, captions and full decode
+        run: |
+          ffmpeg -v error -i out/6-open-source-tools/6-open-source-tools-master.mp4 -f null -
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 out/6-open-source-tools/6-open-source-tools-master.mp4
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 out/6-open-source-tools/6-open-source-tools-master.mp4 | grep -q aac
+          test -s out/6-open-source-tools/6-open-source-tools-master.vtt
+          head -n 1 out/6-open-source-tools/6-open-source-tools-master.vtt | grep -q "^WEBVTT$"
+          test -s out/6-open-source-tools/6-open-source-tools-master.contact-sheet.jpg
+          test -s out/6-open-source-tools/6-open-source-tools-master.qa.txt
+      - name: Upload final video and QA bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: 6-open-source-tools-future-lab
+          path: |
+            out/6-open-source-tools/6-open-source-tools-master.mp4
+            out/6-open-source-tools/6-open-source-tools-master.vtt
+            out/6-open-source-tools/6-open-source-tools-master.contact-sheet.jpg
+            out/6-open-source-tools/6-open-source-tools-master.qa.txt
+            out/6-open-source-tools/6-open-source-tools-master.loudness.txt
+          if-no-files-found: error
