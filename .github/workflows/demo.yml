@@ -21,7 +21,7 @@ jobs:
       - name: Install renderer and Arabic fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg python3-pil fonts-noto-core espeak-ng python3-pip
+          sudo apt-get install -y ffmpeg python3-pil fonts-noto-core fonts-dejavu-core espeak-ng python3-pip
           python3 -m pip install --break-system-packages edge-tts
       - name: Verify Arabic shaping and voice tools
         run: |
