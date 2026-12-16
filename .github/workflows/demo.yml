@@ -1,0 +1,42 @@
+name: Arabic Motion Demo
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/render_demo.py"
+      - "skills/**"
+      - ".github/workflows/demo.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install renderer and Arabic fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg python3-pil fonts-noto-core espeak-ng
+      - name: Verify Arabic shaping support
+        run: |
+          python3 - <<'PY'
+          from PIL import features
+          assert features.check("raqm"), "Pillow must include libraqm"
+          print("Pillow libraqm: available")
+          PY
+      - name: Render demo
+        run: python3 scripts/render_demo.py --output out/arabic-motion-demo.mp4
+      - name: Decode full video
+        run: ffmpeg -v error -i out/arabic-motion-demo.mp4 -f null -
+      - name: Upload MP4 and QA report
+        uses: actions/upload-artifact@v4
+        with:
+          name: arabic-motion-demo
+          path: |
+            out/arabic-motion-demo.mp4
+            out/arabic-motion-demo.qa.txt
+          if-no-files-found: error
