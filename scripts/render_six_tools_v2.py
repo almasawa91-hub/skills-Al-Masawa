@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Future Lab v2 — cinematic, Arabic-first product-demo motion graphics."""
 from __future__ import annotations
-import argparse, math, shutil, subprocess, tempfile
+import argparse, math, re, shutil, subprocess, tempfile
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, features
 
@@ -24,6 +24,37 @@ NARRATION=("هل تريد أدوات قوية لصناعة المحتوى من �
 +" لا تحتاج إلى استخدامها كلها. اختر ما يناسب مشروعك، وابدأ بالتجربة. الأدوات مفتوحة المصدر، والإبداع يبدأ منك.")
 
 def run(c): subprocess.run(c,check=True)
+
+def parse_vtt(path):
+ text=path.read_text(encoding="utf-8",errors="replace")
+ pattern=r"(\d{2}:\d{2}:\d{2}[.,]\d{3})\s+-->\s+(\d{2}:\d{2}:\d{2}[.,]\d{3})[^\n]*\n(.*?)(?=\n\s*\n|\Z)"
+ def seconds(value):
+  h,m,rest=value.replace(",",".").split(":"); return int(h)*3600+int(m)*60+float(rest)
+ cues=[]
+ for start,end,body in re.findall(pattern,text,re.S):
+  body=re.sub(r"<[^>]+>","",body).strip().replace("\n"," ")
+  if body: cues.append((seconds(start),seconds(end),body))
+ return cues
+
+def scene_boundaries(cues,duration):
+ starts=[]
+ for tool in TOOLS:
+  match=next((c for c in cues if tool["name"].lower() in c[2].lower()),None)
+  if match: starts.append(match[0])
+ outro=next((c for c in cues if "لا تحتاج إلى استخدامها" in c[2]),None)
+ if len(starts)==6 and outro:
+  points=[0.0]+starts+[outro[0],duration]
+  if all(points[i] < points[i+1] for i in range(len(points)-1)):
+   return points
+ intro=max(5.0,duration*.075); outro_len=max(6.0,duration*.085); body=(duration-intro-outro_len)/6
+ points=[0.0]
+ for weight in [intro]+[body]*6+[outro_len]: points.append(points[-1]+weight)
+ return points
+
+def active_caption(cues,t):
+ for start,end,caption in cues:
+  if start <= t < end: return caption
+ return ""
 def ease(x):
  x=max(0,min(1,x)); return x*x*(3-2*x)
 def mix(a,b,t): return tuple(int(a[i]+(b[i]-a[i])*t) for i in range(3))
@@ -187,7 +218,7 @@ def draw_kdenlive(d,t,col):
    ww=72+(k*17)%45; xx=x0+k*ww
    rr(d,(xx,y+8,xx+ww-5,y+42),(*ACCENTS[(tr+k)%6],190),None,5)
  px=125+(t*115%520); line(d,[(px,490),(px,735)],(255,255,255,255),3)
-def render_scene(t,scene,local,fonts):
+def render_scene(t,scene,local,fonts,caption_override=""):
  title,sub,accent=scene
  im=base(t,accent); d=ImageDraw.Draw(im,"RGBA")
  # intro / six product scenes / finale
@@ -227,9 +258,12 @@ def render_scene(t,scene,local,fonts):
   sy=190+int((t*110)%560)
   line(d,[(43,sy),(60,sy),(60,sy+22)],(*accent,120),2)
  # caption strip: intentionally burned into picture for mobile viewing
- caption=(INTRO if title=="INTRO" else OUTRO if title=="OUTRO" else TOOLS[int(title)-1]["caption"])
+ caption=caption_override or (INTRO if title=="INTRO" else OUTRO if title=="OUTRO" else TOOLS[int(title)-1]["caption"])
  rr(d,(42,1100,678,1190),(2,5,16,230),(75,92,145,120),18,1)
- txt(d,(360,1145),caption,fonts["caption"],WHITE)
+ cap_font=fonts["caption"]
+ while cap_font.size>18 and d.textbbox((0,0),caption,font=cap_font,direction="rtl",language="ar")[2]>590:
+  cap_font=loadfont(arabic,cap_font.size-1)
+ txt(d,(360,1145),caption,cap_font,WHITE)
  # progress line
  rr(d,(45,1225,675,1232),(53,65,103,180),None,4)
  return im.convert("RGB")
@@ -254,16 +288,17 @@ def main():
   if not audio.exists() or audio.stat().st_size<1000:
    run(["espeak-ng","-v","ar","-s","155","-w",str(tmp/"voice.wav"),NARRATION]); audio=tmp/"voice.wav"
   duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",str(audio)],text=True).strip())
-  # Scene lengths are weighted by the actual narration sections; retain breathing room for opening/closing.
-  intro=max(5.0,duration*.075); outro=max(6.0,duration*.085); body=(duration-intro-outro)/6
+  cues=parse_vtt(vtt) if vtt.exists() else []
+  bounds=scene_boundaries(cues,duration)
   scenes=[("INTRO",INTRO,CYAN)]+[(str(i+1),x["tag"],ACCENTS[i]) for i,x in enumerate(TOOLS)]+[("OUTRO",OUTRO,MINT)]
-  weights=[intro]+[body]*6+[outro]; total_dur=sum(weights)+1.0
-  starts=[]; cur=0
-  for w in weights: starts.append(cur); cur+=w
+  starts=bounds[:-1]; weights=[bounds[i+1]-bounds[i] for i in range(len(bounds)-1)]
+  total_dur=duration+1.0
   frames=tmp/"frames"; frames.mkdir(); total=math.ceil(total_dur*FPS)
   for fi in range(total):
-   t=fi/FPS; si=max(i for i,s in enumerate(starts) if s<=t); local=(t-starts[si])/weights[si]
-   im=render_scene(t,scenes[si],local,fonts)
+   t=fi/FPS; si=max(i for i,start in enumerate(starts) if start<=t)
+   si=min(si,len(scenes)-1); local=(t-starts[si])/weights[si]
+   caption=active_caption(cues,t)
+   im=render_scene(t,scenes[si],local,fonts,caption)
    im.save(frames/f"f{fi:05d}.jpg",quality=93,optimize=True)
   # External word-level VTT from neural TTS when available; fallback still supplies a readable phrase caption.
   if vtt.exists():
@@ -283,6 +318,6 @@ def main():
   sheet.save(out.with_suffix(".contact-sheet.jpg"),quality=92)
   probe=subprocess.run(["ffprobe","-v","error","-show_entries","format=duration:stream=codec_name,width,height,r_frame_rate","-of","default=noprint_wrappers=1",str(out)],capture_output=True,text=True,check=True)
   run(["ffmpeg","-v","error","-i",str(out),"-f","null","-"])
-  (out.with_suffix(".qa.txt")).write_text("\n".join(["Render: PASS","Full decode: PASS","Arabic shaping: Pillow libraqm","Voice backend: "+backend,"Burned-in Arabic scene captions: PASS","Separate word-level captions: "+("edge-tts VTT; timing requires listening review" if vtt.exists() else "fallback phrase only"),"Manual visual review: REQUIRED","Pronunciation review: REQUIRED","Target: 720x1280, 24fps, H.264/AAC","",probe.stdout])+"\n",encoding="utf-8")
+  (out.with_suffix(".qa.txt")).write_text("\n".join(["Render: PASS","Full decode: PASS","Arabic shaping: Pillow libraqm","Voice backend: "+backend,"Burned-in Arabic scene captions: PASS","Timed phrase captions: "+("Edge TTS VTT; burned into video by cue timestamps" if vtt.exists() else "fallback intro phrase only"),"Manual visual review: REQUIRED","Pronunciation review: REQUIRED","Target: 720x1280, 24fps, H.264/AAC","",probe.stdout])+"\n",encoding="utf-8")
   print("Rendered",out); print(probe.stdout); print("Voice backend",backend)
 if __name__=="__main__": main()
