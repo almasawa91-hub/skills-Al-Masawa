@@ -1,0 +1,60 @@
+name: Render — Future Lab cinematic v2
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/render_six_tools_v2.py"
+      - ".github/workflows/render-six-tools-v2.yml"
+  pull_request:
+    paths:
+      - "scripts/render_six_tools_v2.py"
+      - ".github/workflows/render-six-tools-v2.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install FFmpeg, Arabic fonts and renderer dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg python3-pil fonts-noto-core fonts-dejavu-core espeak-ng python3-pip
+          python3 -m pip install --break-system-packages edge-tts
+      - name: Verify Arabic shaping and rendering tools
+        run: |
+          python3 - <<'PY'
+          from PIL import features
+          assert features.check("raqm"), "Pillow libraqm is required"
+          print("Arabic shaping: available")
+          PY
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+      - name: Render cinematic six-tools video
+        run: python3 scripts/render_six_tools_v2.py --output out/6-open-source-tools/6-open-source-tools-v2.mp4
+      - name: Validate video, audio, captions and full decode
+        run: |
+          set -euo pipefail
+          VIDEO=out/6-open-source-tools/6-open-source-tools-v2.mp4
+          ffmpeg -v error -i "$VIDEO" -f null -
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 "$VIDEO"
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$VIDEO" | grep -q aac
+          test -s out/6-open-source-tools/6-open-source-tools-v2.vtt
+          head -n 1 out/6-open-source-tools/6-open-source-tools-v2.vtt | grep -q "^WEBVTT$"
+          test -s out/6-open-source-tools/6-open-source-tools-v2.contact-sheet.jpg
+          test -s out/6-open-source-tools/6-open-source-tools-v2.qa.txt
+          cat out/6-open-source-tools/6-open-source-tools-v2.qa.txt
+      - name: Upload video and review assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: future-lab-cinematic-v2-six-tools
+          path: |
+            out/6-open-source-tools/6-open-source-tools-v2.mp4
+            out/6-open-source-tools/6-open-source-tools-v2.vtt
+            out/6-open-source-tools/6-open-source-tools-v2.contact-sheet.jpg
+            out/6-open-source-tools/6-open-source-tools-v2.qa.txt
+          if-no-files-found: error
