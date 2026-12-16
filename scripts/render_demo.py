@@ -109,7 +109,7 @@ def main() -> None:
             im.save(frame_dir / f"frame_{frame:05d}.png", optimize=True)
 
         # Build a visual contact sheet before the temporary frame sequence is removed.
-        sample_frames = [0, FPS * 2, FPS * 4, FPS * 6]
+        sample_frames = [0, FPS * 5, FPS * 10, FPS * 15, FPS * 19]
         thumbs = []
         for sample in sample_frames:
             shot = Image.open(frame_dir / f"frame_{sample:05d}.png").convert("RGB")
@@ -144,7 +144,7 @@ def main() -> None:
         else:
             # Phrase-level fallback caption; timing is explicitly approximate.
             output.with_suffix(".vtt").write_text(
-                "WEBVTT\\n\\n00:00:00.000 --> 00:00:%.3f\\n%s\\n" % (voice_duration, spoken),
+                "WEBVTT\n\n00:00:00.000 --> 00:00:%.3f\n%s\n" % (voice_duration, spoken),
                 encoding="utf-8")
         cmd = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS),
                "-i", str(frame_dir / "frame_%05d.png"), "-i", str(voice),
@@ -164,9 +164,14 @@ def main() -> None:
     if output.stat().st_size < 100_000:
         raise SystemExit("Rendered MP4 is unexpectedly small")
     report = output.with_suffix(".qa.txt")
-    report.write_text("Render: PASS\nArabic shaping: PASS (Pillow libraqm)\n"
-                      "Output bytes: %d\n%s" % (output.stat().st_size, probe.stdout),
-                      encoding="utf-8")
+    report.write_text(
+        "Render: PASS\\nArabic shaping: PASS (Pillow libraqm)\\n"
+        "Duration target: 20 seconds\\nVoice backend: %s\\n"
+        "Caption file: %s\\nAudio filter target: -14 LUFS / -1 dBTP\\n"
+        "Automated QA: PASS\\nManual visual/audio review: NOT_VERIFIED\\n"
+        "User creative approval: PENDING\\nOutput bytes: %d\\n%s" %
+        (voice_backend, output.with_suffix(".vtt").name, output.stat().st_size, probe.stdout),
+        encoding="utf-8")
     print(f"Rendered: {output}")
     print(probe.stdout)
     print(f"QA report: {report}")
