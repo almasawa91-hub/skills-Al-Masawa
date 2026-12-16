@@ -38,13 +38,21 @@ def parse_vtt(path):
  return cues
 
 def scene_boundaries(cues,duration):
- starts=[]
- for tool in TOOLS:
-  match=next((c for c in cues if tool["name"].lower() in c[2].lower()),None)
-  if match: starts.append(match[0])
- outro=next((c for c in cues if "لا تحتاج إلى استخدامها" in c[2]),None)
- if len(starts)==6 and outro:
-  points=[0.0]+starts+[outro[0],duration]
+ tokens=[]
+ for start,end,caption in cues:
+  for token in re.findall(r"[^\\W_]+",caption.casefold(),re.UNICODE):
+   tokens.append((token,start))
+ def locate(phrase):
+  wanted=re.findall(r"[^\\W_]+",phrase.casefold(),re.UNICODE)
+  if not wanted: return None
+  words=[item[0] for item in tokens]
+  for i in range(len(words)-len(wanted)+1):
+   if words[i:i+len(wanted)]==wanted: return tokens[i][1]
+  return None
+ starts=[locate(tool["name"]) for tool in TOOLS]
+ outro=locate("لا تحتاج إلى استخدامها")
+ if all(x is not None for x in starts) and outro is not None:
+  points=[0.0]+starts+[outro,duration]
   if all(points[i] < points[i+1] for i in range(len(points)-1)):
    return points
  intro=max(5.0,duration*.075); outro_len=max(6.0,duration*.085); body=(duration-intro-outro_len)/6
