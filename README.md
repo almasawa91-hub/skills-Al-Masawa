@@ -6,7 +6,7 @@ A single agent skill for planning, designing, rendering and quality-checking Ara
 
 Ask your coding agent:
 
-> Use `skills/arabic-motion-studio/SKILL.md` to create a polished Arabic motion-graphics video about [topic], 30 seconds, vertical 9:16. Research factual claims, write the storyboard, render the MP4, inspect frames and report quality checks.
+> Use `.agents/skills/arabic-motion-studio/SKILL.md` to create a polished Arabic motion-graphics video about [topic], 30 seconds, vertical 9:16. Research factual claims, write the storyboard, render the MP4, inspect frames and report quality checks.
 
 Run the built-in demo locally (Python 3 + Pillow with libraqm + FFmpeg + Noto Arabic font + espeak-ng):
 
@@ -18,7 +18,7 @@ The GitHub Actions workflow **Arabic Motion Demo** installs the free dependencie
 
 ## Skill
 
-- Main skill: [skills/arabic-motion-studio/SKILL.md](skills/arabic-motion-studio/SKILL.md)
+- Main skill: [.agents/skills/arabic-motion-studio/SKILL.md](.agents/skills/arabic-motion-studio/SKILL.md)
 - Production pipeline: [references/production-pipeline.md](references/production-pipeline.md)
 - Arabic RTL: [references/arabic-rtl.md](references/arabic-rtl.md)
 - Demo renderer: [scripts/render_demo.py](scripts/render_demo.py)
