@@ -6,6 +6,10 @@ on:
     paths:
       - "scripts/render_six_tools_v2.py"
       - ".github/workflows/render-six-tools-v2.yml"
+  pull_request:
+    paths:
+      - "scripts/render_six_tools_v2.py"
+      - ".github/workflows/render-six-tools-v2.yml"
 
 permissions:
   contents: read
