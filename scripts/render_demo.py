@@ -180,14 +180,14 @@ def main() -> None:
         if captions.exists():
             caption_text = captions.read_text(encoding="utf-8")
             if not caption_text.lstrip().startswith("WEBVTT"):
-                caption_text = "WEBVTT\\n\\n" + re.sub(
-                    r"(\\d{2}:\\d{2}:\\d{2}),(\\d{3})", r"\\1.\\2", caption_text)
+                caption_text = "WEBVTT" + chr(10) * 2 + re.sub(
+                    r"([0-9]{2}:[0-9]{2}:[0-9]{2}),([0-9]{3})",
+                    lambda match: match.group(1) + "." + match.group(2), caption_text)
             output.with_suffix(".vtt").write_text(caption_text, encoding="utf-8")
         else:
             # Phrase-level fallback caption; timing is explicitly approximate.
-            output.with_suffix(".vtt").write_text(
-                "WEBVTT\n\n00:00:00.000 --> 00:00:%.3f\n%s\n" % (voice_duration, spoken),
-                encoding="utf-8")
+            fallback_vtt = "WEBVTT" + chr(10) * 2 + "00:00:00.000 --> 00:00:%.3f" % voice_duration + chr(10) + spoken + chr(10)
+            output.with_suffix(".vtt").write_text(fallback_vtt, encoding="utf-8")
         cmd = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS),
                "-i", str(frame_dir / "frame_%05d.png"), "-i", str(voice),
                "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
@@ -206,14 +206,21 @@ def main() -> None:
     if output.stat().st_size < 100_000:
         raise SystemExit("Rendered MP4 is unexpectedly small")
     report = output.with_suffix(".qa.txt")
-    report.write_text(
-        "Render: PASS\\nArabic shaping: PASS (Pillow libraqm)\\n"
-        "Duration target: 20 seconds\\nVoice backend: %s\\n"
-        "Caption file: %s\\nAudio filter target: -14 LUFS / -1 dBTP\\n"
-        "Automated technical QA: PASS\\nText overlap/clipping inspection: NOT_AUTOMATED\\nManual visual/audio review: NOT_VERIFIED\\n"
-        "User creative approval: PENDING\\nOutput bytes: %d\\n%s" %
-        (voice_backend, output.with_suffix(".vtt").name, output.stat().st_size, probe.stdout),
-        encoding="utf-8")
+    report_lines = [
+        "Render: PASS",
+        "Arabic shaping: PASS (Pillow libraqm)",
+        "Duration target: 20 seconds",
+        "Voice backend: " + voice_backend,
+        "Caption file: " + output.with_suffix(".vtt").name,
+        "Audio filter target: -14 LUFS / -1 dBTP",
+        "Automated technical QA: PASS",
+        "Text overlap/clipping inspection: NOT_AUTOMATED",
+        "Manual visual/audio review: NOT_VERIFIED",
+        "User creative approval: PENDING",
+        "Output bytes: %d" % output.stat().st_size,
+        probe.stdout.strip()
+    ]
+    report.write_text(chr(10).join(report_lines) + chr(10), encoding="utf-8")
     print(f"Rendered: {output}")
     print(probe.stdout)
     print(f"QA report: {report}")
