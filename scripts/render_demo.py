@@ -98,7 +98,7 @@ def main() -> None:
                                     radius=32, fill=(0,0,0,95))
                 d.rounded_rectangle(box, radius=32, fill=(18, 37, 57, alpha),
                                     outline=(*((GOLD if idx==2 else CYAN)), alpha), width=4)
-                d.text((cx, cy), labels[idx], font=body_font, fill=(*WHITE, alpha),
+                d.text((cx, cy), labels[idx], font=body_font, fill=(245, 248, 252, alpha),
                        anchor="mm", direction="rtl", language="ar")
             # Simulated motion-editor interface: file tree, live diff, cursor and timeline.
             panel = (76, 1260, 1004, 1588)
