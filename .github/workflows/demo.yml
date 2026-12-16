@@ -1,11 +1,12 @@
-name: Arabic Motion Demo
+name: Arabic Motion Studio Demo
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - "scripts/render_demo.py"
+      - "scripts/**"
       - ".agents/skills/**"
+      - "production/**"
       - ".github/workflows/demo.yml"
 
 permissions:
@@ -14,32 +15,40 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Install renderer and Arabic fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg python3-pil fonts-noto-core espeak-ng
-      - name: Verify Arabic shaping support
+          sudo apt-get install -y ffmpeg python3-pil fonts-noto-core espeak-ng python3-pip
+          python3 -m pip install --break-system-packages edge-tts
+      - name: Verify Arabic shaping and voice tools
         run: |
           python3 - <<'PY'
           from PIL import features
           assert features.check("raqm"), "Pillow must include libraqm"
           print("Pillow libraqm: available")
           PY
-      - name: Render demo
-        run: python3 scripts/render_demo.py --output out/arabic-motion-demo.mp4
-      - name: Decode full video and verify audio stream
+          command -v edge-tts
+      - name: Render 20-second Arabic demo through the studio entry point
+        run: python3 scripts/studio.py --demo --output out/arabic-motion-demo.mp4
+      - name: Decode full video, verify streams and measure loudness
         run: |
           ffmpeg -v error -i out/arabic-motion-demo.mp4 -f null -
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 out/arabic-motion-demo.mp4
           ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 out/arabic-motion-demo.mp4 | grep -q aac
-      - name: Upload MP4 and QA report
+          ffprobe -v error -show_entries format=duration -of csv=p=0 out/arabic-motion-demo.mp4 | awk '{ if ($1 < 19.9 || $1 > 20.1) exit 1 }'
+          test -s out/arabic-motion-demo.vtt
+          ffmpeg -hide_banner -i out/arabic-motion-demo.mp4 -af loudnorm=I=-14:TP=-1:LRA=11:print_format=summary -f null - 2>&1 | tee out/loudness-measurement.txt
+      - name: Upload video, captions, contact sheet and QA
         uses: actions/upload-artifact@v4
         with:
-          name: arabic-motion-demo
+          name: arabic-motion-studio-demo
           path: |
             out/arabic-motion-demo.mp4
+            out/arabic-motion-demo.vtt
             out/arabic-motion-demo.qa.txt
             out/arabic-motion-demo.contact-sheet.jpg
+            out/loudness-measurement.txt
           if-no-files-found: error
