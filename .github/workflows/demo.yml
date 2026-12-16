@@ -5,7 +5,7 @@ on:
   push:
     paths:
       - "scripts/render_demo.py"
-      - "skills/**"
+      - ".agents/skills/**"
       - ".github/workflows/demo.yml"
 
 permissions:
