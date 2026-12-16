@@ -11,12 +11,12 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, features
 
-W, H, FPS, DURATION = 1080, 1920, 24, 8
-BG = (9, 17, 31)
-WHITE = (245, 248, 252)
-MUTED = (157, 176, 196)
-CYAN = (48, 214, 201)
-GOLD = (255, 190, 92)
+W, H, FPS, DURATION = 1080, 1920, 24, 20
+BG = (244, 241, 232)  # warm editorial paper
+WHITE = (16, 29, 45)    # ink
+MUTED = (91, 104, 119)
+CYAN = (34, 102, 190)   # cobalt
+GOLD = (235, 111, 82)   # coral
 FONT_CANDIDATES = [
     "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
     "/usr/share/fonts/truetype/noto/NotoSansArabic[wght].ttf",
@@ -61,11 +61,11 @@ def main() -> None:
             d = ImageDraw.Draw(im, "RGBA")
             # Subtle atmospheric grid and glows.
             for x in range(0, W, 90):
-                d.line((x, 0, x, H), fill=(70, 110, 145, 22), width=1)
+                d.line((x, 0, x, H), fill=(35, 60, 90, 12), width=1)
             for y in range(0, H, 90):
-                d.line((0, y, W, y), fill=(70, 110, 145, 18), width=1)
-            d.ellipse((W-420, 120, W+180, 720), fill=(32, 180, 174, 18))
-            d.ellipse((-260, 1280, 360, 1900), fill=(62, 112, 220, 18))
+                d.line((0, y, W, y), fill=(35, 60, 90, 10), width=1)
+            d.ellipse((W-420, 120, W+180, 720), fill=(34, 102, 190, 14))
+            d.ellipse((-260, 1280, 360, 1900), fill=(235, 111, 82, 13))
 
             # Top label and headline reveal.
             d.rounded_rectangle((72, 90, 390, 145), radius=25, fill=(48, 214, 201, 32), outline=CYAN, width=2)
@@ -120,26 +120,40 @@ def main() -> None:
             sheet.paste(shot, (i * 270, 0))
         sheet.save(output.with_suffix(".contact-sheet.jpg"), quality=88)
 
-        voice = Path(tmp) / "voice.wav"
-        subprocess.run(["espeak-ng", "-v", "ar", "-s", "142", "-w", str(voice),
-                        "الفكرة تبدأ بالمعرفة، ثم تتحول إلى ابتكار، وتنتهي بإنجاز."],
-                       check=True)
+        spoken = "الفكرة تبدأ بالمعرفة، ثم تتحول إلى ابتكار، وتنتهي بإنجاز."
+        voice = Path(tmp) / "voice.mp3"
+        captions = Path(tmp) / "voice.vtt"
+        voice_backend = "espeak-ng-offline"
+        if shutil.which("edge-tts"):
+            subprocess.run(["edge-tts", "--voice", "ar-SA-ZariyahNeural", "--rate=+0%",
+                            "--text", spoken, "--write-media", str(voice),
+                            "--write-subtitles", str(captions)], check=True)
+            voice_backend = "edge-tts-ar-SA-ZariyahNeural-online"
+        else:
+            voice = Path(tmp) / "voice.wav"
+            subprocess.run(["espeak-ng", "-v", "ar", "-s", "142", "-w", str(voice), spoken], check=True)
         if not voice.exists() or voice.stat().st_size < 1000:
             raise SystemExit("Arabic narration generation failed")
-        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS),
-               "-i", str(frame_dir / "frame_%05d.png")]
-        if voice.exists() and voice.stat().st_size > 1000:
-            cmd += ["-i", str(voice), "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
-                    "-filter_complex", "[1:a]volume=1.0[voice];[2:a]volume=0.035[bed];[voice][bed]amix=inputs=2:duration=first:normalize=0[a]",
-                    "-map", "0:v:0", "-map", "[a]"]
-        cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "19",
-                "-pix_fmt", "yuv420p", "-r", str(FPS), "-movflags", "+faststart",
-                "-t", str(DURATION)]
-        if voice.exists() and voice.stat().st_size > 1000:
-            cmd += ["-c:a", "aac", "-b:a", "160k"]
+        voice_duration = float(subprocess.check_output(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "default=noprint_wrappers=1:nokey=1", str(voice)], text=True).strip())
+        if voice_duration > DURATION - 1:
+            raise SystemExit(f"Demo narration ({voice_duration:.2f}s) exceeds visual timeline; extend DURATION.")
+        if captions.exists():
+            output.with_suffix(".vtt").write_text(captions.read_text(encoding="utf-8"), encoding="utf-8")
         else:
-            cmd += ["-an"]
-        cmd += [str(output)]
+            # Phrase-level fallback caption; timing is explicitly approximate.
+            output.with_suffix(".vtt").write_text(
+                "WEBVTT\\n\\n00:00:00.000 --> 00:00:%.3f\\n%s\\n" % (voice_duration, spoken),
+                encoding="utf-8")
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS),
+               "-i", str(frame_dir / "frame_%05d.png"), "-i", str(voice),
+               "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+               "-filter_complex", "[1:a]volume=1.0[voice];[2:a]volume=0.02[bed];[voice][bed]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1:LRA=11[a]",
+               "-map", "0:v:0", "-map", "[a]",
+               "-c:v", "libx264", "-preset", "veryfast", "-crf", "19",
+               "-pix_fmt", "yuv420p", "-r", str(FPS), "-movflags", "+faststart",
+               "-t", str(DURATION), "-c:a", "aac", "-b:a", "160k", str(output)]
         run(cmd)
 
     # Validate the output and write a compact report.
