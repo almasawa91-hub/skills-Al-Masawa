@@ -30,8 +30,10 @@ jobs:
           PY
       - name: Render demo
         run: python3 scripts/render_demo.py --output out/arabic-motion-demo.mp4
-      - name: Decode full video
-        run: ffmpeg -v error -i out/arabic-motion-demo.mp4 -f null -
+      - name: Decode full video and verify audio stream
+        run: |
+          ffmpeg -v error -i out/arabic-motion-demo.mp4 -f null -
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 out/arabic-motion-demo.mp4 | grep -q aac
       - name: Upload MP4 and QA report
         uses: actions/upload-artifact@v4
         with:
@@ -39,4 +41,5 @@ jobs:
           path: |
             out/arabic-motion-demo.mp4
             out/arabic-motion-demo.qa.txt
+            out/arabic-motion-demo.contact-sheet.jpg
           if-no-files-found: error
