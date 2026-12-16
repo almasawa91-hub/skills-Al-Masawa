@@ -100,10 +100,41 @@ def main() -> None:
                                     outline=(*((GOLD if idx==2 else CYAN)), alpha), width=4)
                 d.text((cx, cy), labels[idx], font=body_font, fill=(*WHITE, alpha),
                        anchor="mm", direction="rtl", language="ar")
-            # Bottom statement and progress marker.
-            d.text((W//2, 1515), "من الفكرة إلى أثرٍ ملموس", font=body_font, fill=WHITE,
+            # Simulated motion-editor interface: file tree, live diff, cursor and timeline.
+            panel = (76, 1260, 1004, 1588)
+            d.rounded_rectangle(panel, radius=28, fill=(16, 29, 45, 248), outline=(34, 102, 190, 255), width=3)
+            d.text((112, 1296), "MOTION PROJECT  /  scene.tsx", font=small_font, fill=(225, 234, 244, 255))
+            d.line((100, 1335, 980, 1335), fill=(110, 135, 165, 120), width=2)
+            d.line((330, 1336, 330, 1560), fill=(110, 135, 165, 100), width=2)
+            # File explorer: expanding folders and selected scene.
+            d.text((116, 1370), "▾ src", font=small_font, fill=(160, 190, 220, 255))
+            d.text((142, 1412), "▾ scenes", font=small_font, fill=(160, 190, 220, 255))
+            d.rounded_rectangle((126, 1430, 310, 1472), radius=8, fill=(34, 102, 190, 100))
+            d.text((150, 1458), "● scene.tsx", font=small_font, fill=(245, 248, 252, 255), anchor="lm")
+            d.text((142, 1510), "◦ audio", font=small_font, fill=(160, 190, 220, 255))
+            # Live diff: sequential highlight, one stable cursor.
+            d.text((366, 1370), "− const title = 'static';", font=small_font, fill=(235, 125, 125, 255))
+            diff_progress = ease((t - 7.0) / 5.0)
+            d.rounded_rectangle((350, 1392, 956, 1438), radius=8,
+                                fill=(34, 145, 105, int(190 * diff_progress)))
+            d.text((366, 1420), "+ const title = 'in motion';", font=small_font,
+                   fill=(170, 245, 205, 255))
+            d.text((366, 1472), "render(scene, timeline);", font=small_font,
+                   fill=(205, 218, 232, 255))
+            cursor_x = 390 + int(500 * ease((t - 3.0) / 13.0))
+            cursor_y = 1478 if t < 11 else 1420
+            d.ellipse((cursor_x-10, cursor_y-10, cursor_x+10, cursor_y+10),
+                      fill=(255, 190, 80, 255), outline=(255,255,255,255), width=2)
+            # Timeline and a single advancing playhead.
+            d.line((360, 1525, 960, 1525), fill=(120, 145, 175, 180), width=4)
+            d.rounded_rectangle((370, 1538, 650, 1560), radius=7, fill=(34, 102, 190, 255))
+            d.rounded_rectangle((660, 1538, 930, 1560), radius=7, fill=(235, 111, 82, 255))
+            playhead_x = 360 + int(600 * (frame / (total - 1)))
+            d.line((playhead_x, 1510, playhead_x, 1568), fill=(255, 255, 255, 255), width=4)
+            # Closing statement and master progress.
+            d.text((W//2, 1660), "من الفكرة إلى أثرٍ ملموس", font=body_font, fill=WHITE,
                    anchor="mm", direction="rtl", language="ar")
-            d.rounded_rectangle((100, 1780, 980, 1792), radius=6, fill=(255,255,255,35))
+            d.rounded_rectangle((100, 1780, 980, 1792), radius=6, fill=(16, 29, 45, 28))
             d.rounded_rectangle((100, 1780, 100+int(880*(frame/(total-1))), 1792),
                                 radius=6, fill=CYAN)
             im.save(frame_dir / f"frame_{frame:05d}.png", optimize=True)
