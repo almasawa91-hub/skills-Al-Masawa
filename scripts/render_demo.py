@@ -156,13 +156,19 @@ def main() -> None:
         captions = Path(tmp) / "voice.vtt"
         voice_backend = "espeak-ng-offline"
         if shutil.which("edge-tts"):
-            subprocess.run(["edge-tts", "--voice", "ar-SA-ZariyahNeural", "--rate=+0%",
-                            "--text", spoken, "--write-media", str(voice),
-                            "--write-subtitles", str(captions)], check=True)
-            voice_backend = "edge-tts-ar-SA-ZariyahNeural-online"
-        else:
+            try:
+                subprocess.run(["edge-tts", "--voice", "ar-SA-ZariyahNeural", "--rate=+0%",
+                                "--text", spoken, "--write-media", str(voice),
+                                "--write-subtitles", str(captions)], check=True,
+                               capture_output=True, text=True, timeout=90)
+                voice_backend = "edge-tts-ar-SA-ZariyahNeural-online"
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                voice.unlink(missing_ok=True)
+                captions.unlink(missing_ok=True)
+        if not voice.exists() or voice.stat().st_size < 1000:
             voice = Path(tmp) / "voice.wav"
             subprocess.run(["espeak-ng", "-v", "ar", "-s", "142", "-w", str(voice), spoken], check=True)
+            voice_backend = "espeak-ng-offline-fallback"
         if not voice.exists() or voice.stat().st_size < 1000:
             raise SystemExit("Arabic narration generation failed")
         voice_duration = float(subprocess.check_output(
@@ -199,7 +205,7 @@ def main() -> None:
         "Render: PASS\\nArabic shaping: PASS (Pillow libraqm)\\n"
         "Duration target: 20 seconds\\nVoice backend: %s\\n"
         "Caption file: %s\\nAudio filter target: -14 LUFS / -1 dBTP\\n"
-        "Automated QA: PASS\\nManual visual/audio review: NOT_VERIFIED\\n"
+        "Automated technical QA: PASS\\nText overlap/clipping inspection: NOT_AUTOMATED\\nManual visual/audio review: NOT_VERIFIED\\n"
         "User creative approval: PENDING\\nOutput bytes: %d\\n%s" %
         (voice_backend, output.with_suffix(".vtt").name, output.stat().st_size, probe.stdout),
         encoding="utf-8")
