@@ -40,20 +40,7 @@ jobs:
           ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 out/arabic-motion-demo.mp4 | grep -q aac
           ffprobe -v error -show_entries format=duration -of csv=p=0 out/arabic-motion-demo.mp4 | awk '{ if ($1 < 19.9 || $1 > 20.1) exit 1 }'
           test -s out/arabic-motion-demo.vtt
-          head -n 1 out/arabic-motion-demo.vtt | grep -q '^WEBVTT
-          ffmpeg -hide_banner -i out/arabic-motion-demo.mp4 -af loudnorm=I=-14:TP=-1:LRA=11:print_format=summary -f null - 2>&1 | tee out/loudness-measurement.txt
-      - name: Upload video, captions, contact sheet and QA
-        uses: actions/upload-artifact@v4
-        with:
-          name: arabic-motion-studio-demo
-          path: |
-            out/arabic-motion-demo.mp4
-            out/arabic-motion-demo.vtt
-            out/arabic-motion-demo.qa.txt
-            out/arabic-motion-demo.contact-sheet.jpg
-            out/loudness-measurement.txt
-          if-no-files-found: error
-
+          head -n 1 out/arabic-motion-demo.vtt | grep -q "^WEBVTT$"
           ffmpeg -hide_banner -i out/arabic-motion-demo.mp4 -af loudnorm=I=-14:TP=-1:LRA=11:print_format=summary -f null - 2>&1 | tee out/loudness-measurement.txt
       - name: Upload video, captions, contact sheet and QA
         uses: actions/upload-artifact@v4
