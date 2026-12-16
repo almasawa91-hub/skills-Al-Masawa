@@ -45,7 +45,7 @@ def main() -> None:
         raise SystemExit("Install fonts-noto-core (Noto Sans Arabic)")
     title_font = ImageFont.truetype(font_path, 76)
     body_font = ImageFont.truetype(font_path, 42)
-    small_font = ImageFont.truetype(font_path, 27)
+    small_font = ImageFont.truetype(font_path, 30)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
 
