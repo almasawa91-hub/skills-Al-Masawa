@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import math
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -177,7 +178,11 @@ def main() -> None:
         if voice_duration > DURATION - 1:
             raise SystemExit(f"Demo narration ({voice_duration:.2f}s) exceeds visual timeline; extend DURATION.")
         if captions.exists():
-            output.with_suffix(".vtt").write_text(captions.read_text(encoding="utf-8"), encoding="utf-8")
+            caption_text = captions.read_text(encoding="utf-8")
+            if not caption_text.lstrip().startswith("WEBVTT"):
+                caption_text = "WEBVTT\\n\\n" + re.sub(
+                    r"(\\d{2}:\\d{2}:\\d{2}),(\\d{3})", r"\\1.\\2", caption_text)
+            output.with_suffix(".vtt").write_text(caption_text, encoding="utf-8")
         else:
             # Phrase-level fallback caption; timing is explicitly approximate.
             output.with_suffix(".vtt").write_text(
