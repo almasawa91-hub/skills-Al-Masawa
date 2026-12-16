@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Render a short Arabic-first motion graphics demo with Pillow/FFmpeg."""
+from __future__ import annotations
+import argparse
+import math
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont, features
+
+W, H, FPS, DURATION = 1080, 1920, 24, 8
+BG = (9, 17, 31)
+WHITE = (245, 248, 252)
+MUTED = (157, 176, 196)
+CYAN = (48, 214, 201)
+GOLD = (255, 190, 92)
+FONT_CANDIDATES = [
+    "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSansArabic[wght].ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+]
+
+def run(args: list[str]) -> None:
+    subprocess.run(args, check=True)
+
+def ease(t: float) -> float:
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", default="out/arabic-motion-demo.mp4")
+    args = parser.parse_args()
+    if not shutil.which("ffmpeg"):
+        raise SystemExit("ffmpeg is required")
+    if not features.check("raqm"):
+        raise SystemExit("Pillow was built without libraqm; Arabic shaping cannot be guaranteed")
+    font_path = next((p for p in FONT_CANDIDATES if Path(p).exists()), None)
+    if not font_path:
+        raise SystemExit("Install fonts-noto-core (Noto Sans Arabic)")
+    title_font = ImageFont.truetype(font_path, 76)
+    body_font = ImageFont.truetype(font_path, 42)
+    small_font = ImageFont.truetype(font_path, 27)
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(prefix="masawa-motion-") as tmp:
+        frame_dir = Path(tmp) / "frames"
+        frame_dir.mkdir()
+        total = FPS * DURATION
+        nodes = [(190, 1050), (540, 1050), (890, 1050)]
+        labels = ["يفهم", "ويبتكر", "وينجز"]
+        for frame in range(total):
+            t = frame / FPS
+            im = Image.new("RGB", (W, H), BG)
+            d = ImageDraw.Draw(im, "RGBA")
+            # Subtle atmospheric grid and glows.
+            for x in range(0, W, 90):
+                d.line((x, 0, x, H), fill=(70, 110, 145, 22), width=1)
+            for y in range(0, H, 90):
+                d.line((0, y, W, y), fill=(70, 110, 145, 18), width=1)
+            d.ellipse((W-420, 120, W+180, 720), fill=(32, 180, 174, 18))
+            d.ellipse((-260, 1280, 360, 1900), fill=(62, 112, 220, 18))
+
+            # Top label and headline reveal.
+            d.rounded_rectangle((72, 90, 390, 145), radius=25, fill=(48, 214, 201, 32), outline=CYAN, width=2)
+            d.text((365, 101), "AL MASAWA  /  MOTION LAB", font=small_font, fill=CYAN, anchor="ra")
+            reveal = ease((t - 0.25) / 0.9)
+            headline = "الفكرة تتحوّل إلى حركة"
+            d.text((W//2, 360 + (1-reveal)*35), headline, font=title_font, fill=WHITE,
+                   anchor="mm", direction="rtl", language="ar", stroke_width=1, stroke_fill=(0,0,0,100))
+            sub = "من المعرفة إلى الابتكار ثم الإنجاز"
+            d.text((W//2, 465), sub, font=body_font, fill=MUTED,
+                   anchor="mm", direction="rtl", language="ar")
+
+            # Three connected cards. The cable is drawn progressively and remains attached.
+            for idx, (cx, cy) in enumerate(nodes):
+                start = max(0.0, min(1.0, (t - (1.4 + idx*0.7)) / 0.8))
+                if idx < 2:
+                    next_x = nodes[idx+1][0]
+                    line_start = cx + 112
+                    line_end = next_x - 112
+                    progress = ease((t - (2.1 + idx*0.7)) / 0.85)
+                    if progress > 0:
+                        d.line((line_start, cy, line_start + (line_end-line_start)*progress, cy),
+                               fill=(*CYAN, 255), width=9)
+                        d.ellipse((line_start-8, cy-8, line_start+8, cy+8), fill=(*CYAN,255))
+                scale = 0.92 + 0.08*ease((t-(1.35+idx*0.7))/0.65)
+                rw, rh = int(218*scale), int(190*scale)
+                box = (cx-rw//2, cy-rh//2, cx+rw//2, cy+rh//2)
+                alpha = int(255*start)
+                d.rounded_rectangle((box[0]+8, box[1]+18, box[2]+8, box[3]+18),
+                                    radius=32, fill=(0,0,0,95))
+                d.rounded_rectangle(box, radius=32, fill=(18, 37, 57, alpha),
+                                    outline=(*((GOLD if idx==2 else CYAN)), alpha), width=4)
+                d.text((cx, cy), labels[idx], font=body_font, fill=(*WHITE, alpha),
+                       anchor="mm", direction="rtl", language="ar")
+            # Bottom statement and progress marker.
+            d.text((W//2, 1515), "من الفكرة إلى أثرٍ ملموس", font=body_font, fill=WHITE,
+                   anchor="mm", direction="rtl", language="ar")
+            d.rounded_rectangle((100, 1780, 980, 1792), radius=6, fill=(255,255,255,35))
+            d.rounded_rectangle((100, 1780, 100+int(880*(frame/(total-1))), 1792),
+                                radius=6, fill=CYAN)
+            im.save(frame_dir / f"frame_{frame:05d}.png", optimize=True)
+
+        voice = Path(tmp) / "voice.wav"
+        if shutil.which("espeak-ng"):
+            subprocess.run(["espeak-ng", "-v", "ar", "-s", "142", "-w", str(voice),
+                            "الفكرة تبدأ بالمعرفة، ثم تتحول إلى ابتكار، وتنتهي بإنجاز."],
+                           check=False)
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS),
+               "-i", str(frame_dir / "frame_%05d.png")]
+        if voice.exists() and voice.stat().st_size > 1000:
+            cmd += ["-i", str(voice), "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+                    "-filter_complex", "[1:a]volume=1.0[voice];[2:a]volume=0.035[bed];[voice][bed]amix=inputs=2:duration=first:normalize=0[a]",
+                    "-map", "0:v:0", "-map", "[a]"]
+        cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "19",
+                "-pix_fmt", "yuv420p", "-r", str(FPS), "-movflags", "+faststart",
+                "-t", str(DURATION)]
+        if voice.exists() and voice.stat().st_size > 1000:
+            cmd += ["-c:a", "aac", "-b:a", "160k"]
+        else:
+            cmd += ["-an"]
+        cmd += [str(output)]
+        run(cmd)
+
+    # Validate the output and write a compact report.
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                            "format=duration:stream=codec_name,width,height,r_frame_rate",
+                            "-of", "default=noprint_wrappers=1", str(output)],
+                           check=True, capture_output=True, text=True)
+    if output.stat().st_size < 100_000:
+        raise SystemExit("Rendered MP4 is unexpectedly small")
+    report = output.with_suffix(".qa.txt")
+    report.write_text("Render: PASS\nArabic shaping: PASS (Pillow libraqm)\n"
+                      "Output bytes: %d\n%s" % (output.stat().st_size, probe.stdout),
+                      encoding="utf-8")
+    print(f"Rendered: {output}")
+    print(probe.stdout)
+    print(f"QA report: {report}")
+
+if __name__ == "__main__":
+    main()
