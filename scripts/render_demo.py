@@ -36,6 +36,8 @@ def main() -> None:
     args = parser.parse_args()
     if not shutil.which("ffmpeg"):
         raise SystemExit("ffmpeg is required")
+    if not shutil.which("espeak-ng"):
+        raise SystemExit("espeak-ng is required for the narrated demo")
     if not features.check("raqm"):
         raise SystemExit("Pillow was built without libraqm; Arabic shaping cannot be guaranteed")
     font_path = next((p for p in FONT_CANDIDATES if Path(p).exists()), None)
@@ -106,11 +108,24 @@ def main() -> None:
                                 radius=6, fill=CYAN)
             im.save(frame_dir / f"frame_{frame:05d}.png", optimize=True)
 
+        # Build a visual contact sheet before the temporary frame sequence is removed.
+        sample_frames = [0, FPS * 2, FPS * 4, FPS * 6]
+        thumbs = []
+        for sample in sample_frames:
+            shot = Image.open(frame_dir / f"frame_{sample:05d}.png").convert("RGB")
+            shot.thumbnail((270, 480))
+            thumbs.append(shot.copy())
+        sheet = Image.new("RGB", (270 * len(thumbs), 480), BG)
+        for i, shot in enumerate(thumbs):
+            sheet.paste(shot, (i * 270, 0))
+        sheet.save(output.with_suffix(".contact-sheet.jpg"), quality=88)
+
         voice = Path(tmp) / "voice.wav"
-        if shutil.which("espeak-ng"):
-            subprocess.run(["espeak-ng", "-v", "ar", "-s", "142", "-w", str(voice),
-                            "الفكرة تبدأ بالمعرفة، ثم تتحول إلى ابتكار، وتنتهي بإنجاز."],
-                           check=False)
+        subprocess.run(["espeak-ng", "-v", "ar", "-s", "142", "-w", str(voice),
+                        "الفكرة تبدأ بالمعرفة، ثم تتحول إلى ابتكار، وتنتهي بإنجاز."],
+                       check=True)
+        if not voice.exists() or voice.stat().st_size < 1000:
+            raise SystemExit("Arabic narration generation failed")
         cmd = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS),
                "-i", str(frame_dir / "frame_%05d.png")]
         if voice.exists() and voice.stat().st_size > 1000:
