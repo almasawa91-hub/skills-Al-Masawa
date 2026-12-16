@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "policy": {
+    "compare_against": "last_entry",
+    "must_change_at_least": 3,
+    "dimensions": [
+      "palette",
+      "composition",
+      "transition_family",
+      "pacing",
+      "texture",
+      "visual_motif"
+    ],
+    "update_after": "each finished user video",
+    "approval_is_separate": true
+  },
+  "entries": [
+    {
+      "id": "demo-2026-12-16",
+      "title": "From idea to impact — CI proof",
+      "concept": "A connected luminous system transforms understanding into invention and execution.",
+      "palette": "midnight navy / cyan / warm amber",
+      "composition": "centered vertical editorial grid with three horizontal connected nodes",
+      "transition_family": "progressive line draw and eased reveal",
+      "pacing": "measured build, 24fps, long readable holds",
+      "texture": "subtle technical grid, radial light, restrained glow",
+      "visual_motif": "persistent centerline cable",
+      "engine": "Pillow + libraqm + FFmpeg",
+      "status": "automated-demo-only-not-user-approved"
+    },
+    {
+      "id": "demo-2026-12-16-editorial-ui",
+      "title": "An idea becomes a working system — editorial interface demo",
+      "concept": "Warm editorial canvas transitions into a simulated motion-editor workspace with an animated diff, cursor and playhead.",
+      "palette": "warm paper / ink navy / cobalt / coral",
+      "composition": "editorial headline above horizontal connected nodes, then a wide asymmetric software workspace panel",
+      "transition_family": "progressive typography reveal, persistent connector draw, diff-state reveal and advancing playhead",
+      "pacing": "20-second measured sequence with progressive build and extended holds",
+      "texture": "paper-toned grid, soft radial light and restrained interface glow",
+      "visual_motif": "animated editor interface with stable cursor and timeline playhead",
+      "engine": "Pillow + libraqm + FFmpeg",
+      "status": "automated-demo-only-not-user-approved",
+      "chosen_reason": "Differs from previous midnight/cyan/gold node-only demo in palette, composition, pacing, texture and motif; adds a genuine stateful UI simulation."
+    }
+  ]
+}

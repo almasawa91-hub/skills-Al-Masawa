@@ -1,37 +1,42 @@
 # Al-Masawa Motion Studio
 
-A single agent skill for planning, designing, rendering and quality-checking Arabic-first motion-graphics videos.
+Arabic-first agent skill and reproducible motion-graphics demo pipeline.
 
-## Quick start
+## One-command demo
+
+```bash
+python3 scripts/studio.py --demo
+```
+
+The demo writes a 20-second 1080×1920 MP4, VTT captions, contact sheet and QA report under `out/`. It prefers edge-tts with an Arabic neural voice when network access is available and falls back to espeak-ng offline. The QA report clearly separates automated checks from manual review and user creative approval.
+
+## Use the skill for a new video
 
 Ask your coding agent:
 
-> Use `.agents/skills/arabic-motion-studio/SKILL.md` to create a polished Arabic motion-graphics video about [topic], 30 seconds, vertical 9:16. Research factual claims, write the storyboard, render the MP4, inspect frames and report quality checks.
+> استخدم مهارة Arabic Motion Studio لإنشاء فيديو عربي احترافي عن [الموضوع] مدته 30 ثانية بنسبة 9:16. اعرض عليّ ثلاثة مفاهيم بصرية مختلفة أولاً وانتظر اختياري، ثم نفّذ السيناريو والمشاهد والصوت والرندر وفحص الجودة وسلّمني الملفات.
 
-Run the built-in demo locally (Python 3 + Pillow with libraqm + FFmpeg + Noto Arabic font + espeak-ng):
+The skill must stop after presenting three distinct visual concepts and wait for the user's selection before coding scenes. The repository CI demo is the only exception.
 
-```bash
-python3 scripts/render_demo.py --output out/arabic-motion-demo.mp4
-```
+## Repository map
 
-The GitHub Actions workflow **Arabic Motion Demo** installs the free dependencies, renders the demo and uploads the MP4 plus a contact sheet as artifacts. Run it from Actions → Arabic Motion Demo → Run workflow.
+- `AGENTS.md` — repository-wide agent instructions and one-command workflow.
+- `.agents/skills/arabic-motion-studio/SKILL.md` — complete end-to-end skill.
+- `.agents/skills/arabic-motion-studio/references/` — creative direction, Arabic RTL, motion/UI, audio/QA and engine selection.
+- `production/templates/` — brief, storyboard, style guide and media credits templates.
+- `production/style-ledger.json` — prevents repeated visual combinations between consecutive videos.
+- `scripts/studio.py` — single-command entry point.
+- `scripts/render_demo.py` — deterministic Arabic demo renderer.
+- `assets/` — logos, fonts and audio workspaces.
+- `production/projects/` — per-video source projects.
+- `out/` — render outputs.
+- `SOURCES.md` — source, license and asset provenance ledger.
+- `DECISIONS.md` — architecture and workflow decisions.
 
-## Skill
+## Demo dependencies
 
-- Main skill: [.agents/skills/arabic-motion-studio/SKILL.md](.agents/skills/arabic-motion-studio/SKILL.md)
-- Production pipeline: [references/production-pipeline.md](references/production-pipeline.md)
-- Arabic RTL: [references/arabic-rtl.md](references/arabic-rtl.md)
-- Demo renderer: [scripts/render_demo.py](scripts/render_demo.py)
+Python 3, Pillow built with libraqm, FFmpeg/ffprobe, Noto Arabic fonts and espeak-ng. edge-tts is optional locally and preferred when installed (requires internet). GitHub Actions installs these dependencies and renders the demo automatically.
 
-## Design principles
+## Legal and creative approval
 
-- Story-first, one clear visual idea per scene.
-- Motion communicates meaning; connected elements stay connected.
-- Arabic is shaped by a real text-layout engine, never manually reversed.
-- Deterministic frame-based animation and reproducible renders.
-- Use only assets with verified reuse rights; keep a credits manifest.
-- Render, inspect representative frames, probe the MP4 and fix defects before delivery.
-
-## Licensing
-
-The authored skill and demo code in this repository are released under MIT. Third-party tools retain their own licenses. Fonts, music, images, footage and other media must be checked separately before commercial use.
+Original skill and demo code are MIT. Third-party tools keep their own licenses; Remotion is not OSI open source and has eligibility-limited free terms. Every font, logo, music track, SFX and media asset must be individually licensed and credited. Passing automated QA is not user creative approval.
