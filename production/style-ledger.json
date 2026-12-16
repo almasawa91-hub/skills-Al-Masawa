@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "policy": {
+    "compare_against": "last_entry",
+    "must_change_at_least": 3,
+    "dimensions": ["palette", "composition", "transition_family", "pacing", "texture", "visual_motif"],
+    "update_after": "each finished user video",
+    "approval_is_separate": true
+  },
+  "entries": [
+    {
+      "id": "demo-2026-12-16",
+      "title": "From idea to impact — CI proof",
+      "concept": "A connected luminous system transforms understanding into invention and execution.",
+      "palette": "midnight navy / cyan / warm amber",
+      "composition": "centered vertical editorial grid with three horizontal connected nodes",
+      "transition_family": "progressive line draw and eased reveal",
+      "pacing": "measured build, 24fps, long readable holds",
+      "texture": "subtle technical grid, radial light, restrained glow",
+      "visual_motif": "persistent centerline cable",
+      "engine": "Pillow + libraqm + FFmpeg",
+      "status": "automated-demo-only-not-user-approved"
+    }
+  ]
+}
