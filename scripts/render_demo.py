@@ -72,7 +72,7 @@ def main() -> None:
 
             # Top label and headline reveal.
             d.rounded_rectangle((72, 90, 390, 145), radius=25, fill=(48, 214, 201, 32), outline=CYAN, width=2)
-            d.text((365, 101), "AL MASAWA  /  MOTION LAB", font=latin_font, fill=CYAN, anchor="ra")
+            d.text((231, 117), "MOTION LAB", font=latin_font, fill=CYAN, anchor="mm")
             reveal = ease((t - 0.25) / 0.9)
             headline = "الفكرة تتحوّل إلى حركة"
             d.text((W//2, 360 + (1-reveal)*35), headline, font=title_font, fill=WHITE,
