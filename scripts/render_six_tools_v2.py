@@ -6,6 +6,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, features
 
 W,H,FPS=720,1280,24
+ARABIC_FONT=None
 BG=(6,8,22); WHITE=(245,247,255); MUTED=(164,177,211)
 CYAN=(67,220,255); VIOLET=(151,112,255); MINT=(99,245,190)
 ACCENTS=[(80,220,255),(171,127,255),(111,245,188),(255,105,126),(255,190,100),(102,164,255)]
@@ -262,18 +263,19 @@ def render_scene(t,scene,local,fonts,caption_override=""):
  rr(d,(42,1100,678,1190),(2,5,16,230),(75,92,145,120),18,1)
  cap_font=fonts["caption"]
  while cap_font.size>18 and d.textbbox((0,0),caption,font=cap_font,direction="rtl",language="ar")[2]>590:
-  cap_font=loadfont(arabic,cap_font.size-1)
+  cap_font=loadfont(ARABIC_FONT,cap_font.size-1)
  txt(d,(360,1145),caption,cap_font,WHITE)
  # progress line
  rr(d,(45,1225,675,1232),(53,65,103,180),None,4)
  return im.convert("RGB")
 def main():
- global LATIN
+ global LATIN, ARABIC_FONT
  ap=argparse.ArgumentParser(); ap.add_argument("--output",default="out/6-open-source-tools/6-open-source-tools-v2.mp4"); a=ap.parse_args()
  if not shutil.which("ffmpeg") or not shutil.which("ffprobe"): raise SystemExit("FFmpeg/ffprobe missing")
  if not features.check("raqm"): raise SystemExit("Pillow libraqm required")
  arabic=next((p for p in ["/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf","/usr/share/fonts/truetype/noto/NotoSansArabic[wght].ttf"] if Path(p).exists()),None)
  if not arabic: raise SystemExit("Noto Arabic font missing")
+  ARABIC_FONT=arabic
  LATIN="/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
  if not Path(LATIN).exists(): LATIN=arabic
  fonts={"big":loadfont(arabic,54),"mid":loadfont(arabic,34),"small":loadfont(arabic,25),"caption":loadfont(arabic,27),"latin_big":loadfont(LATIN,48)}
