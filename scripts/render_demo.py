@@ -47,6 +47,8 @@ def main() -> None:
     title_font = ImageFont.truetype(font_path, 76)
     body_font = ImageFont.truetype(font_path, 42)
     small_font = ImageFont.truetype(font_path, 30)
+    latin_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    latin_font = ImageFont.truetype(latin_path if Path(latin_path).exists() else font_path, 27)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
 
@@ -70,7 +72,7 @@ def main() -> None:
 
             # Top label and headline reveal.
             d.rounded_rectangle((72, 90, 390, 145), radius=25, fill=(48, 214, 201, 32), outline=CYAN, width=2)
-            d.text((365, 101), "AL MASAWA  /  MOTION LAB", font=small_font, fill=CYAN, anchor="ra")
+            d.text((365, 101), "AL MASAWA  /  MOTION LAB", font=latin_font, fill=CYAN, anchor="ra")
             reveal = ease((t - 0.25) / 0.9)
             headline = "الفكرة تتحوّل إلى حركة"
             d.text((W//2, 360 + (1-reveal)*35), headline, font=title_font, fill=WHITE,
@@ -104,23 +106,23 @@ def main() -> None:
             # Simulated motion-editor interface: file tree, live diff, cursor and timeline.
             panel = (76, 1260, 1004, 1588)
             d.rounded_rectangle(panel, radius=28, fill=(16, 29, 45, 248), outline=(34, 102, 190, 255), width=3)
-            d.text((112, 1296), "MOTION PROJECT  /  scene.tsx", font=small_font, fill=(225, 234, 244, 255))
+            d.text((112, 1296), "MOTION PROJECT  /  scene.tsx", font=latin_font, fill=(225, 234, 244, 255))
             d.line((100, 1335, 980, 1335), fill=(110, 135, 165, 120), width=2)
             d.line((330, 1336, 330, 1560), fill=(110, 135, 165, 100), width=2)
             # File explorer: expanding folders and selected scene.
-            d.text((116, 1370), "▾ src", font=small_font, fill=(160, 190, 220, 255))
-            d.text((142, 1412), "▾ scenes", font=small_font, fill=(160, 190, 220, 255))
+            d.text((116, 1370), "▾ src", font=latin_font, fill=(160, 190, 220, 255))
+            d.text((142, 1412), "▾ scenes", font=latin_font, fill=(160, 190, 220, 255))
             d.rounded_rectangle((126, 1430, 310, 1472), radius=8, fill=(34, 102, 190, 100))
-            d.text((150, 1458), "● scene.tsx", font=small_font, fill=(245, 248, 252, 255), anchor="lm")
-            d.text((142, 1510), "◦ audio", font=small_font, fill=(160, 190, 220, 255))
+            d.text((150, 1458), "● scene.tsx", font=latin_font, fill=(245, 248, 252, 255), anchor="lm")
+            d.text((142, 1510), "◦ audio", font=latin_font, fill=(160, 190, 220, 255))
             # Live diff: sequential highlight, one stable cursor.
-            d.text((366, 1370), "− const title = 'static';", font=small_font, fill=(235, 125, 125, 255))
+            d.text((366, 1370), "− const title = 'static';", font=latin_font, fill=(235, 125, 125, 255))
             diff_progress = ease((t - 7.0) / 5.0)
             d.rounded_rectangle((350, 1392, 956, 1438), radius=8,
                                 fill=(34, 145, 105, int(190 * diff_progress)))
-            d.text((366, 1420), "+ const title = 'in motion';", font=small_font,
+            d.text((366, 1420), "+ const title = 'in motion';", font=latin_font,
                    fill=(170, 245, 205, 255))
-            d.text((366, 1472), "render(scene, timeline);", font=small_font,
+            d.text((366, 1472), "render(scene, timeline);", font=latin_font,
                    fill=(205, 218, 232, 255))
             cursor_x = 390 + int(500 * ease((t - 3.0) / 13.0))
             cursor_y = 1478 if t < 11 else 1420
